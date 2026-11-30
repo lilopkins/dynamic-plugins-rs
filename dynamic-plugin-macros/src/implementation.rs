@@ -51,7 +51,7 @@ impl Hash for PluginImplementation {
 }
 
 impl Parse for PluginImplementation {
-    fn parse(input: ParseStream) -> Result<Self> {
+    fn parse(input: ParseStream<'_>) -> Result<Self> {
         let target_plugin = input.parse()?;
         let _: Token![,] = input.parse()?;
         let mut functions = vec![];
@@ -74,7 +74,7 @@ pub struct MaybeUnsafeFn {
 }
 
 impl Parse for MaybeUnsafeFn {
-    fn parse(input: ParseStream) -> Result<Self> {
+    fn parse(input: ParseStream<'_>) -> Result<Self> {
         Ok(Self {
             _attrs: Attribute::parse_outer(input)?,
             unsafe_token: input.parse()?,

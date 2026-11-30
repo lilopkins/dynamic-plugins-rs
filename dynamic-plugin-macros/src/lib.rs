@@ -75,7 +75,10 @@ pub fn plugin_interface(tokens: TokenStream) -> TokenStream {
                     arg_names.push(typed.pat.clone());
                 }
             }
-            let ret = if let Some(typ) = &pf.return_type { quote! { #typ } } else { quote! { () } };
+            let ret = pf
+                .return_type
+                .as_ref()
+                .map_or_else(|| quote! { () }, |typ| quote! { #typ });
             let sig = quote! { unsafe extern fn(#(#arg_types),*) -> #ret };
             quote! {
                 #(#attributes)*
@@ -325,15 +328,14 @@ pub fn plugin_interface(tokens: TokenStream) -> TokenStream {
             FnArg::Typed(ty) => crate::type_to_string(*ty.ty.clone())
                 .expect("this should have failed earlier! please open a bug report!"),
         });
-        let return_typ = if let Some(ty) = f
+        let return_typ = f
             .return_type
             .as_ref()
             .map(|ty| crate::type_to_string(ty.clone()))
-        {
-            quote!(::std::option::Option::Some(#ty))
-        } else {
-            quote!(::std::option::Option::None)
-        };
+            .map_or_else(
+                || quote!(::std::option::Option::None),
+                |ty| quote!(::std::option::Option::Some(#ty)),
+            );
         quote! {
             (#func_name, &[#(#args),*], #return_typ)
         }

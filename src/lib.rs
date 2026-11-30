@@ -37,6 +37,8 @@ pub enum Error {
 /// This can be useful if you want to have your own custom loading function to use for multiple
 /// plugin types
 /// ```
+/// use dynamic_plugin::{PluginInterface, Result};
+///
 /// fn custom_load<T, P>(path: P) -> Result<T>
 /// where
 ///     T: PluginInterface,
