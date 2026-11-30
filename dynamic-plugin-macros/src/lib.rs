@@ -150,7 +150,7 @@ pub fn plugin_interface(tokens: TokenStream) -> TokenStream {
                 {
                     unsafe {
                         // Attempt to load library
-                        let library = ::dynamic_plugin::PluginDynamicLibrary::new(path)?;
+                        let library = ::dynamic_plugin::PluginDynamicLibrary::new(path.as_ref())?;
 
                         // Check that signature function exists
                         let func: ::dynamic_plugin::PluginLibrarySymbol<unsafe extern fn() -> u64> =
@@ -191,7 +191,7 @@ pub fn plugin_interface(tokens: TokenStream) -> TokenStream {
                 {
                     unsafe {
                         // Attempt to load library
-                        let library = ::dynamic_plugin::PluginDynamicLibrary::new(path)?;
+                        let library = ::dynamic_plugin::PluginDynamicLibrary::new(path.as_ref())?;
 
                         // Check that each function exists
                         #(#fn_checks)*
@@ -461,7 +461,7 @@ pub fn plugin_impl(tokens: TokenStream) -> TokenStream {
 fn type_to_string(ty: Type) -> Option<String> {
     match ty {
         Type::Array(inner) => Some(format!("[{}]", type_to_string(*inner.elem)?)),
-        Type::BareFn(inner) => {
+        Type::FnPtr(inner) => {
             let mut s = String::new();
             s.push_str(r#"unsafe extern "C" fn("#);
             let has_inputs = !inner.inputs.is_empty();
@@ -519,7 +519,7 @@ fn hash_type<H: Hasher>(hasher: &mut H, ty: Type) {
             "arr".hash(hasher);
             hash_type(hasher, *inner.elem);
         }
-        Type::BareFn(inner) => {
+        Type::FnPtr(inner) => {
             "fn".hash(hasher);
             for inp in inner.inputs {
                 hash_type(hasher, inp.ty);
