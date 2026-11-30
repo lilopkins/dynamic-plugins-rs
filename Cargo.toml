@@ -13,7 +13,7 @@ client = ["dynamic-plugin-macros/client"]
 debug-hashes = ["dynamic-plugin-macros/debug-hashes"]
 
 [dependencies]
-libloading = { version = "0.8.3" }
+libloading = { version = "0.9.1" }
 dynamic-plugin-macros = { version = "0.8.0", path = "dynamic-plugin-macros" }
 thiserror = "2.0.11"
 libc = "0.2.155"
