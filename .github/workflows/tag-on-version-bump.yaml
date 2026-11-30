@@ -1,0 +1,51 @@
+name: Auto Tag on Version Bump
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Install cargo-get
+        run: cargo install cargo-get
+
+      - name: Check version change and tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Get current crate version
+          CURRENT_VERSION=$(cargo get package.version)
+
+          # Get version from the previous commit
+          git checkout HEAD~1 Cargo.toml
+          PREV_VERSION=$(cargo get package.version)
+          git checkout HEAD Cargo.toml
+
+          echo "Previous version: $PREV_VERSION"
+          echo "Current version: $CURRENT_VERSION"
+
+          if [ "$CURRENT_VERSION" != "$PREV_VERSION" ]; then
+            TAG_NAME="v$CURRENT_VERSION"
+            echo "Version changed. Creating tag $TAG_NAME"
+
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+
+            git tag -a "$TAG_NAME" -m "Release $TAG_NAME"
+            git push origin "$TAG_NAME"
+            gh workflow run rust-publish.yaml --ref "$TAG_NAME"
+          else
+            echo "No version bump detected."
+          fi

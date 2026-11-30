@@ -1,0 +1,76 @@
+name: Publish to crates.io
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+concurrency:
+  group: rust-publish-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install latest rust toolchain
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          default: true
+          override: true
+
+      - name: Build macros
+        run: cargo build -p dynamic-plugin-macros --release
+
+      - name: Build library
+        run: cargo build -p dynamic-plugin --release
+
+      - name: Sign in to crates.io
+        if: github.event_name != 'pull_request'
+        run: cargo login ${{ secrets.CARGO_TOKEN }}
+
+      - name: Dry-run publish macros
+        run: cargo publish -p dynamic-plugin-macros --dry-run
+
+      - name: Publish macros
+        if: github.event_name != 'pull_request'
+        run: cargo publish -p dynamic-plugin-macros
+
+      - name: Wait for macros to become available
+        if: github.event_name != 'pull_request'
+        run: |
+          MACROS_VERSION=$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name == "dynamic-plugin-macros") | .version')
+
+          for attempt in {1..60}; do
+            if curl --fail --silent --show-error \
+              --user-agent "github-actions" \
+              "https://crates.io/api/v1/crates/dynamic-plugin-macros/$MACROS_VERSION" \
+              >/dev/null; then
+              echo "dynamic-plugin-macros $MACROS_VERSION is available."
+              exit 0
+            fi
+
+            echo "Waiting for dynamic-plugin-macros $MACROS_VERSION to become available (attempt $attempt/60)."
+            sleep 10
+          done
+
+          echo "dynamic-plugin-macros $MACROS_VERSION was not available after 10 minutes."
+          exit 1
+
+      - name: Dry-run publish library
+        if: github.event_name != 'pull_request'
+        run: cargo publish -p dynamic-plugin --dry-run
+
+      - name: Publish library
+        if: github.event_name != 'pull_request'
+        run: cargo publish -p dynamic-plugin
