@@ -3,7 +3,10 @@
 
 //! # Macros for the [`dynamic-plugin`](https://docs.rs/dynamic-plugin/latest/dynamic_plugin/) crate.
 
-use std::hash::{Hash, Hasher};
+use std::{
+    fmt::Write,
+    hash::{Hash, Hasher},
+};
 
 use def::PluginDefinition;
 use proc_macro::TokenStream;
@@ -72,7 +75,10 @@ pub fn plugin_interface(tokens: TokenStream) -> TokenStream {
                     arg_names.push(typed.pat.clone());
                 }
             }
-            let ret = if let Some(typ) = &pf.return_type { quote! { #typ } } else { quote! { () } };
+            let ret = pf
+                .return_type
+                .as_ref()
+                .map_or_else(|| quote! { () }, |typ| quote! { #typ });
             let sig = quote! { unsafe extern fn(#(#arg_types),*) -> #ret };
             quote! {
                 #(#attributes)*
@@ -198,6 +204,64 @@ pub fn plugin_interface(tokens: TokenStream) -> TokenStream {
 
                 #(#funcs)*
             }
+
+            impl ::dynamic_plugin::PluginInterface for #plugin_ident {
+                /// Search `path` to find compatible plugins.
+                fn find_plugins<P>(path: P) -> ::std::vec::Vec<Self>
+                where
+                    P: ::std::convert::AsRef<::std::path::Path>,
+                {
+                    #plugin_ident::find_plugins(path)
+                }
+
+                /// Load the plugin at `path`
+                ///
+                /// # Errors
+                ///
+                /// - [`::dynamic_plugin::Error::NotAPlugin`] if the file provided is determined not to be a compatible (dynamic_plugin style) plugin.
+                /// - [`::dynamic_plugin::Error::InvalidPluginSignature`] if the signature does not match this loader.
+                fn load_plugin_and_check<P>(path: P) -> ::dynamic_plugin::Result<Self>
+                where
+                    P: ::std::convert::AsRef<::std::ffi::OsStr>,
+                {
+                    #plugin_ident::load_plugin_and_check(path)
+                }
+
+                /// Load the plugin at `path`
+                ///
+                /// # Errors
+                ///
+                /// - [`::dynamic_plugin::Error::NotAPlugin`] if the file provided is determined not to be a compatible (dynamic_plugin style) plugin.
+                /// - [`::dynamic_plugin::Error::InvalidPluginSignature`] if `check_signature` is true and the signature does not match this loader.
+                fn load_plugin<P>(path: P, check_signature: bool) -> ::dynamic_plugin::Result<Self>
+                where
+                    P: ::std::convert::AsRef<::std::ffi::OsStr>,
+                {
+                    #plugin_ident::load_plugin(path, check_signature)
+                }
+
+                /// Load the plugin at `path`, checking if it is valid
+                /// using a more compatible method, checking for the
+                /// presence of each function rather than just the
+                /// signature function.
+                ///
+                /// This makes it slightly easier to implement plugins
+                /// in languages other than Rust, however slightly
+                /// increases the chances of errors being returned
+                /// later, for example if function parameters do not
+                /// match, as in compatability mode this is not checked
+                /// when the plugin is loaded.
+                ///
+                /// # Errors
+                ///
+                /// - [`::dynamic_plugin::Error::NotAPlugin`] if the file provided is determined not to be a compatible plugin, i.e. not having the required functions present and exposed.
+                fn load_plugin_and_check_compat<P>(path: P) -> ::dynamic_plugin::Result<Self>
+                where
+                    P: ::std::convert::AsRef<::std::ffi::OsStr>,
+                {
+                    #plugin_ident::load_plugin_and_check_compat(path)
+                }
+            }
         })
     } else {
         None
@@ -216,17 +280,14 @@ pub fn plugin_interface(tokens: TokenStream) -> TokenStream {
             {
                 for attr in attributes {
                     if attr.path().is_ident("doc") {
-                        match &attr.meta {
-                            syn::Meta::NameValue(inner) => {
-                                if inner.path.is_ident("doc") {
-                                    if let syn::Expr::Lit(expr) = &inner.value {
-                                        if let Lit::Str(doc) = &expr.lit {
-                                            s.push_str(&format!("/// {}\n", doc.value().trim()));
-                                        }
+                        if let syn::Meta::NameValue(inner) = &attr.meta {
+                            if inner.path.is_ident("doc") {
+                                if let syn::Expr::Lit(expr) = &inner.value {
+                                    if let Lit::Str(doc) = &expr.lit {
+                                        let _ = writeln!(s, "/// {}", doc.value().trim());
                                     }
                                 }
                             }
-                            _ => (),
                         }
                     }
                 }
@@ -242,7 +303,7 @@ pub fn plugin_interface(tokens: TokenStream) -> TokenStream {
                                 "this should have failed earlier! please open a bug report!",
                             ));
                         }
-                    };
+                    }
                     if idx < arguments.len() - 1 {
                         s.push_str(", ");
                     }
@@ -267,15 +328,14 @@ pub fn plugin_interface(tokens: TokenStream) -> TokenStream {
             FnArg::Typed(ty) => crate::type_to_string(*ty.ty.clone())
                 .expect("this should have failed earlier! please open a bug report!"),
         });
-        let return_typ = if let Some(ty) = f
+        let return_typ = f
             .return_type
             .as_ref()
             .map(|ty| crate::type_to_string(ty.clone()))
-        {
-            quote!(::std::option::Option::Some(#ty))
-        } else {
-            quote!(::std::option::Option::None)
-        };
+            .map_or_else(
+                || quote!(::std::option::Option::None),
+                |ty| quote!(::std::option::Option::Some(#ty)),
+            );
         quote! {
             (#func_name, &[#(#args),*], #return_typ)
         }
@@ -347,7 +407,7 @@ pub fn plugin_impl(tokens: TokenStream) -> TokenStream {
     let plugin = parse_macro_input!(tokens as PluginImplementation);
     let target_plugin = &plugin.target_plugin;
     let functions = plugin.functions.iter().map(|maybe_unsafe_func| {
-        let unsafe_ = maybe_unsafe_func._unsafe;
+        let unsafe_ = maybe_unsafe_func.unsafe_token;
         let func = &maybe_unsafe_func.func;
         quote! {
             #[no_mangle]
@@ -420,7 +480,9 @@ fn type_to_string(ty: Type) -> Option<String> {
             }
             match inner.output {
                 ReturnType::Default => (),
-                ReturnType::Type(_, ty) => s.push_str(&format!("-> {}", type_to_string(*ty)?)),
+                ReturnType::Type(_, ty) => {
+                    write!(s, "-> {}", type_to_string(*ty)?).ok()?;
+                }
             }
             Some(s)
         }

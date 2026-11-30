@@ -44,7 +44,7 @@ impl Hash for PluginDefinition {
 }
 
 impl Parse for PluginDefinition {
-    fn parse(input: ParseStream) -> Result<Self> {
+    fn parse(input: ParseStream<'_>) -> Result<Self> {
         let _: Token![extern] = input.parse()?;
         let _: Token![trait] = input.parse()?;
         let name = input.parse()?;
@@ -55,11 +55,11 @@ impl Parse for PluginDefinition {
 
         while !plugin_content.is_empty() {
             let lookahead = plugin_content.lookahead1();
-            let mut attrs = vec![];
-            if lookahead.peek(Token![#]) {
-                // Parse attributes
-                attrs = Attribute::parse_outer(&plugin_content)?;
-            }
+            let attrs = if lookahead.peek(Token![#]) {
+                Attribute::parse_outer(&plugin_content)?
+            } else {
+                vec![]
+            };
             // Parse as function
             let _: Token![fn] = plugin_content.parse()?;
             let fn_name = plugin_content.parse()?;
