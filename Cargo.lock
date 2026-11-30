@@ -37,7 +37,6 @@ dependencies = [
  "dynamic-plugin-macros",
  "libc",
  "libloading",
- "sa",
  "thiserror",
 ]
 
@@ -136,12 +135,6 @@ checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
 ]
-
-[[package]]
-name = "sa"
-version = "2.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "236ebc09b9423b2e39e5f3924be8188b9f0fdb64ec24bb07e3d1d36dc0ec7929"
 
 [[package]]
 name = "syn"

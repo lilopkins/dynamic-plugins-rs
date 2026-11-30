@@ -3,8 +3,8 @@
 #![doc = include_str!("../README.md")]
 
 // Re-export macros
-pub use dynamic_plugin_macros::*;
 pub use const_format::concatcp as const_concat;
+pub use dynamic_plugin_macros::*;
 
 // Re-export libloading library
 pub use libloading::Library as PluginDynamicLibrary;
@@ -34,8 +34,8 @@ pub enum Error {
 
 /// Common trait to all plugin interfaces
 ///
-/// This can be usefull if you want to have your own custom loading function to use for multiple
-/// plugins types
+/// This can be useful if you want to have your own custom loading function to use for multiple
+/// plugin types
 /// ```
 /// fn custom_load<T, P>(path: P) -> Result<T>
 /// where
@@ -60,7 +60,7 @@ pub trait PluginInterface {
     ///
     /// # Errors
     ///
-    /// - [`Error::NotAPlugin`] if the file provided is determined not to be a compatible (dynamic_plugin style) plugin.
+    /// - [`Error::NotAPlugin`] if the file provided is determined not to be a compatible (`dynamic_plugin` style) plugin.
     /// - [`Error::InvalidPluginSignature`] if the signature does not match this loader.
     fn load_plugin_and_check<P>(path: P) -> Result<Self>
     where
@@ -71,7 +71,7 @@ pub trait PluginInterface {
     ///
     /// # Errors
     ///
-    /// - [`Error::NotAPlugin`] if the file provided is determined not to be a compatible (dynamic_plugin style) plugin.
+    /// - [`Error::NotAPlugin`] if the file provided is determined not to be a compatible (`dynamic_plugin` style) plugin.
     /// - [`Error::InvalidPluginSignature`] if `check_signature` is true and the signature does not match this loader.
     fn load_plugin<P>(path: P, check_signature: bool) -> Result<Self>
     where
@@ -87,7 +87,7 @@ pub trait PluginInterface {
     /// in languages other than Rust, however slightly
     /// increases the chances of errors being returned
     /// later, for example if function parameters do not
-    /// match, as in compatability mode this is not checked
+    /// match, as in compatibility mode this is not checked
     /// when the plugin is loaded.
     ///
     /// # Errors
@@ -107,12 +107,8 @@ macro_rules! static_assert {
     ($exp:expr, $msg:expr) => {
         #[deny(const_err)]
         #[allow(unused_must_use)]
-        const _: () = {
-            if !($exp) {
-                core::panic!("{}", $msg);
-            }
-
-            ()
+        const _: () = if !($exp) {
+            core::panic!("{}", $msg);
         };
     };
 }

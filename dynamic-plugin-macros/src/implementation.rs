@@ -69,7 +69,7 @@ impl Parse for PluginImplementation {
 #[derive(Clone)]
 pub struct MaybeUnsafeFn {
     pub _attrs: Vec<Attribute>,
-    pub _unsafe: Option<Token![unsafe]>,
+    pub unsafe_token: Option<Token![unsafe]>,
     pub func: ItemFn,
 }
 
@@ -77,7 +77,7 @@ impl Parse for MaybeUnsafeFn {
     fn parse(input: ParseStream) -> Result<Self> {
         Ok(Self {
             _attrs: Attribute::parse_outer(input)?,
-            _unsafe: input.parse()?,
+            unsafe_token: input.parse()?,
             func: input.parse()?,
         })
     }

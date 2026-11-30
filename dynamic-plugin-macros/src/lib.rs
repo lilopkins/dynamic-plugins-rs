@@ -3,7 +3,10 @@
 
 //! # Macros for the [`dynamic-plugin`](https://docs.rs/dynamic-plugin/latest/dynamic_plugin/) crate.
 
-use std::hash::{Hash, Hasher};
+use std::{
+    fmt::Write,
+    hash::{Hash, Hasher},
+};
 
 use def::PluginDefinition;
 use proc_macro::TokenStream;
@@ -274,17 +277,14 @@ pub fn plugin_interface(tokens: TokenStream) -> TokenStream {
             {
                 for attr in attributes {
                     if attr.path().is_ident("doc") {
-                        match &attr.meta {
-                            syn::Meta::NameValue(inner) => {
-                                if inner.path.is_ident("doc") {
-                                    if let syn::Expr::Lit(expr) = &inner.value {
-                                        if let Lit::Str(doc) = &expr.lit {
-                                            s.push_str(&format!("/// {}\n", doc.value().trim()));
-                                        }
+                        if let syn::Meta::NameValue(inner) = &attr.meta {
+                            if inner.path.is_ident("doc") {
+                                if let syn::Expr::Lit(expr) = &inner.value {
+                                    if let Lit::Str(doc) = &expr.lit {
+                                        let _ = writeln!(s, "/// {}", doc.value().trim());
                                     }
                                 }
                             }
-                            _ => (),
                         }
                     }
                 }
@@ -300,7 +300,7 @@ pub fn plugin_interface(tokens: TokenStream) -> TokenStream {
                                 "this should have failed earlier! please open a bug report!",
                             ));
                         }
-                    };
+                    }
                     if idx < arguments.len() - 1 {
                         s.push_str(", ");
                     }
@@ -405,7 +405,7 @@ pub fn plugin_impl(tokens: TokenStream) -> TokenStream {
     let plugin = parse_macro_input!(tokens as PluginImplementation);
     let target_plugin = &plugin.target_plugin;
     let functions = plugin.functions.iter().map(|maybe_unsafe_func| {
-        let unsafe_ = maybe_unsafe_func._unsafe;
+        let unsafe_ = maybe_unsafe_func.unsafe_token;
         let func = &maybe_unsafe_func.func;
         quote! {
             #[no_mangle]
@@ -478,7 +478,9 @@ fn type_to_string(ty: Type) -> Option<String> {
             }
             match inner.output {
                 ReturnType::Default => (),
-                ReturnType::Type(_, ty) => s.push_str(&format!("-> {}", type_to_string(*ty)?)),
+                ReturnType::Type(_, ty) => {
+                    write!(s, "-> {}", type_to_string(*ty)?).ok()?;
+                }
             }
             Some(s)
         }
